@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/claude", "destination": "/api/claude.js" },
+    { "source": "/api/unsplash", "destination": "/api/unsplash.js" }
+  ]
+}
