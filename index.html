@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI Newsroom Agent</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/docx/8.5.0/docx.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0f172a;color:#e2e8f0;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+.header{background:linear-gradient(135deg,#1e3a5f,#0f172a);padding:18px 24px;border-bottom:1px solid #1e293b}
+.header-inner{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.logo{font-size:26px}
+.title{font-weight:700;font-size:17px;color:#60a5fa}
+.subtitle{font-size:12px;color:#475569}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px}
+.card{background:#1e293b;border-radius:16px;padding:24px;margin-bottom:16px;border:1px solid #334155}
+.inner{background:#0f172a;border-radius:12px;padding:18px;margin-bottom:12px;border:1px solid #1e293b}
+.lbl{font-size:11px;color:#3b82f6;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+textarea,input{width:100%;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px 14px;color:#e2e8f0;font-size:14px;font-family:inherit;resize:vertical}
+textarea:focus,input:focus{outline:1px solid #3b82f6}
+.btn{border:none;border-radius:10px;padding:12px 20px;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .2s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff}
+.btn-green{background:linear-gradient(135deg,#10b981,#059669);color:#fff}
+.btn-ghost{background:#1e293b;color:#94a3b8;border:1px solid #334155}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.error{background:#450a0a;border:1px solid #7f1d1d;border-radius:10px;padding:12px 16px;margin-bottom:16px;color:#fca5a5;font-size:14px}
+.chip{background:#0f172a;border:1px solid #1e3a5f;border-radius:20px;padding:5px 12px;font-size:12px;color:#93c5fd;display:inline-block;margin:3px}
+.tag{background:#1e3a5f;color:#93c5fd;border-radius:20px;padding:4px 12px;font-size:12px;display:inline-block;margin:3px}
+.title-opt{background:#0f172a;border:1.5px solid #1e293b;border-radius:10px;padding:14px 16px;cursor:pointer;display:flex;gap:12px;align-items:flex-start;margin-bottom:8px;transition:all .15s}
+.title-opt:hover{border-color:#334155}
+.title-opt.selected{background:#172554;border-color:#3b82f6}
+.title-opt .style-tag{font-size:11px;color:#3b82f6;text-transform:uppercase;letter-spacing:.8px;margin-top:3px}
+.img-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.img-grid img{width:100%;height:100px;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid transparent;transition:border .15s}
+.img-grid img.picked{border-color:#3b82f6}
+.img-grid img:hover{border-color:#60a5fa}
+.step-dots{display:flex;gap:6px;margin-left:auto;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;background:#334155;transition:background .3s}
+.dot.active{background:#3b82f6}
+.dot.done{background:#10b981}
+a.img-link{background:#172554;color:#93c5fd;padding:6px 14px;border-radius:8px;text-decoration:none;font-size:13px;display:inline-block;margin:4px 4px 0 0}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="header-inner">
+    <div class="logo">📰</div>
+    <div>
+      <div class="title">AI Newsroom Agent</div>
+      <div class="subtitle">Nhập chủ đề → Chọn tựa đề → Viết bài → Xuất file</div>
+    </div>
+    <div class="step-dots">
+      <div class="dot" id="d0"></div>
+      <div class="dot" id="d1"></div>
+      <div class="dot" id="d2"></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div id="error-box" class="error" style="display:none"></div>
+
+  <!-- STEP 1 -->
+  <div id="step1" class="card">
+    <div style="font-size:16px;font-weight:700;color:#f1f5f9;margin-bottom:4px">Nhập chủ đề bạn muốn viết bài</div>
+    <div style="font-size:13px;color:#64748b;margin-bottom:16px">Mô tả tự nhiên bằng tiếng Việt — sự kiện, sản phẩm, vụ việc, hoặc bất kỳ thông tin gì bạn có</div>
+    <textarea id="keyword" rows="4" placeholder="Ví dụ: Công cụ Coruna dùng để hack iPhone bị tuồn ra thị trường chợ đen..."></textarea>
+    <button class="btn btn-primary" onclick="handleResearch()" id="btn-research" style="margin-top:16px;width:100%;justify-content:center">
+      🔍 Bắt đầu Research
+    </button>
+  </div>
+
+  <!-- STEP 2 -->
+  <div id="step2" style="display:none">
+    <div class="card" id="keypoints-card">
+      <div class="lbl">📌 Thông tin đã tổng hợp</div>
+      <div id="keypoints"></div>
+    </div>
+    <div class="card">
+      <div style="font-size:15px;font-weight:700;color:#f1f5f9;margin-bottom:4px">✏️ Chọn tựa đề</div>
+      <div style="font-size:13px;color:#64748b;margin-bottom:16px">Bấm chọn một tựa đề, hoặc tự nhập trong ô cuối</div>
+      <div id="titles-list"></div>
+      <div style="margin-bottom:20px">
+        <div style="font-size:12px;color:#64748b;margin-bottom:6px">Tự nhập hoặc chỉnh tựa đề:</div>
+        <input type="text" id="custom-title" placeholder="Nhập tựa đề tuỳ chỉnh..."/>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-ghost" onclick="reset()">← Làm lại</button>
+        <button class="btn btn-green" onclick="handleWriteArticle()" id="btn-write" style="flex:1;justify-content:center">✍️ Viết bài hoàn chỉnh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div id="step3" style="display:none">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="downloadDocx()">⬇️ Tải .docx</button>
+      <button class="btn btn-green" onclick="openGoogleDocs()">📄 Mở Google Docs</button>
+      <button class="btn btn-ghost" onclick="copyAll()">📋 Copy toàn bộ</button>
+      <button class="btn btn-ghost" onclick="reset()" style="margin-left:auto">✨ Bài mới</button>
+    </div>
+    <div class="card">
+      <div class="inner">
+        <div class="lbl">Tiêu đề</div>
+        <div id="out-title" style="font-size:20px;font-weight:700;color:#f1f5f9;line-height:1.4"></div>
+      </div>
+      <div class="inner">
+        <div class="lbl">Sapo</div>
+        <div id="out-sapo" style="font-size:14px;color:#94a3b8;line-height:1.8;font-style:italic"></div>
+      </div>
+      <div class="inner">
+        <div class="lbl">Nội dung chính</div>
+        <div id="out-content" style="font-size:14px;color:#e2e8f0;line-height:1.9;white-space:pre-wrap"></div>
+        <div id="out-conclusion" style="margin-top:16px;padding-top:16px;border-top:1px solid #1e293b;font-size:14px;color:#cbd5e1;line-height:1.9;font-style:italic"></div>
+      </div>
+      <div class="inner">
+        <div class="lbl">🖼️ Ảnh minh hoạ</div>
+        <div id="img-links"></div>
+        <div class="img-grid" id="img-grid"></div>
+        <div style="font-size:12px;color:#475569;margin-top:8px">Bấm vào ảnh để chọn làm avatar bài viết (ảnh được chọn sẽ được xuất cùng file .docx)</div>
+      </div>
+      <div id="out-tags" style="margin-top:8px"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let state = { keyPoints:[], titles:[], selectedTitle:'', imageQuery:'', article:null, selectedImg:null };
+
+function setStep(n) {
+  document.getElementById('step1').style.display = n===1?'block':'none';
+  document.getElementById('step2').style.display = n===2?'block':'none';
+  document.getElementById('step3').style.display = n===3?'block':'none';
+  ['d0','d1','d2'].forEach((id,i)=>{
+    const d=document.getElementById(id);
+    d.className='dot'+(i<n-1?' done':i===n-1?' active':'');
+  });
+}
+
+function showError(msg) {
+  const el=document.getElementById('error-box');
+  el.textContent='⚠️ '+msg; el.style.display='block';
+  setTimeout(()=>el.style.display='none', 6000);
+}
+
+function setLoading(btnId, msg) {
+  const b=document.getElementById(btnId);
+  if(b){b.disabled=true; b.textContent=msg||'⏳ Đang xử lý...';}
+}
+function clearLoading(btnId, text) {
+  const b=document.getElementById(btnId);
+  if(b){b.disabled=false; b.textContent=text;}
+}
+
+async function callAPI(endpoint, body) {
+  const res = await fetch(endpoint, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  });
+  if(!res.ok){const e=await res.json(); throw new Error(e.error?.message||'API error');}
+  return res.json();
+}
+
+function extractText(data) {
+  return (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n');
+}
+
+async function handleResearch() {
+  const kw = document.getElementById('keyword').value.trim();
+  if(!kw) return showError('Vui lòng nhập chủ đề.');
+  setLoading('btn-research','🔍 Đang tìm kiếm...');
+  try {
+    const data = await callAPI('/api/claude', {
+      model:'claude-sonnet-4-20250514', max_tokens:2000,
+      system:'Bạn là biên tập viên báo điện tử công nghệ Việt Nam. Luôn trả về JSON thuần, không markdown.',
+      tools:[{type:'web_search_20250305',name:'web_search'}],
+      messages:[{role:'user',content:`Tìm kiếm thông tin về: "${kw}"\n\nTrả về JSON:\n{"keyPoints":["5-8 điểm chính"],"imageQuery":"3 từ tiếng Anh tìm ảnh","titles":[{"title":"tựa đề","style":"phong cách"},...]}\n6 tựa đề đa dạng phong cách. Chỉ JSON thuần.`}]
+    });
+    const raw = extractText(data).replace(/\`\`\`json|\`\`\`/g,'').trim();
+    const parsed = JSON.parse(raw);
+    state.keyPoints = parsed.keyPoints||[];
+    state.titles = parsed.titles||[];
+    state.imageQuery = parsed.imageQuery||kw;
+
+    document.getElementById('keypoints').innerHTML = state.keyPoints.map(p=>`<span class="chip">${p}</span>`).join('');
+    document.getElementById('titles-list').innerHTML = state.titles.map((t,i)=>`
+      <div class="title-opt" id="topt${i}" onclick="selectTitle(${i},'${t.title.replace(/'/g,"\\'")}')">
+        <span id="tmark${i}">⚪</span>
+        <div><div style="font-size:14px;color:#f1f5f9;line-height:1.6">${t.title}</div>
+        <div class="style-tag">${t.style}</div></div>
+      </div>`).join('');
+    setStep(2);
+  } catch(e){ showError(e.message); }
+  clearLoading('btn-research','🔍 Bắt đầu Research');
+}
+
+function selectTitle(i, title) {
+  document.querySelectorAll('.title-opt').forEach((el,j)=>{
+    el.classList.toggle('selected', j===i);
+    document.getElementById('tmark'+j).textContent = j===i?'🔵':'⚪';
+  });
+  document.getElementById('custom-title').value = title;
+  state.selectedTitle = title;
+}
+
+async function handleWriteArticle() {
+  const title = document.getElementById('custom-title').value.trim() || state.selectedTitle;
+  if(!title) return showError('Vui lòng chọn hoặc nhập tựa đề.');
+  state.selectedTitle = title;
+  setLoading('btn-write','✍️ Đang viết bài...');
+  try {
+    const kw = document.getElementById('keyword').value.trim();
+    const data = await callAPI('/api/claude', {
+      model:'claude-sonnet-4-20250514', max_tokens:3000,
+      system:'Bạn là biên tập viên báo điện tử công nghệ Việt Nam. Viết văn xuôi liên tục, không bullet, không subheading. Chỉ trả về JSON thuần.',
+      messages:[{role:'user',content:`Viết bài báo:\nTựa đề: "${title}"\nChủ đề: ${kw}\nThông tin: ${state.keyPoints.join('; ')}\n\nJSON:\n{"title":"...","sapo":"2-3 câu","content":"500-700 từ văn xuôi","conclusion":"đoạn kết","tags":[],"imageKeyword":"3 từ tiếng Anh"}`}]
+    });
+    const raw = extractText(data).replace(/\`\`\`json|\`\`\`/g,'').trim();
+    state.article = JSON.parse(raw);
+    renderArticle();
+
+    // Fetch images
+    const imgKey = state.article.imageKeyword || state.imageQuery;
+    fetchImages(imgKey);
+    setStep(3);
+  } catch(e){ showError(e.message); }
+  clearLoading('btn-write','✍️ Viết bài hoàn chỉnh');
+}
+
+function renderArticle() {
+  const a = state.article;
+  document.getElementById('out-title').textContent = a.title||'';
+  document.getElementById('out-sapo').textContent = a.sapo||'';
+  document.getElementById('out-content').textContent = a.content||'';
+  document.getElementById('out-conclusion').textContent = a.conclusion||'';
+  document.getElementById('out-tags').innerHTML = (a.tags||[]).map(t=>`<span class="tag">#${t}</span>`).join('');
+  const imgKey = a.imageKeyword||state.imageQuery;
+  document.getElementById('img-links').innerHTML =
+    `<a class="img-link" href="https://unsplash.com/s/photos/${encodeURIComponent(imgKey)}" target="_blank">🔍 Unsplash: "${imgKey}"</a>
+     <a class="img-link" href="https://www.pexels.com/search/${encodeURIComponent(imgKey)}/" target="_blank">🔍 Pexels</a>`;
+}
+
+async function fetchImages(query) {
+  try {
+    const res = await fetch(`/api/unsplash?query=${encodeURIComponent(query)}`);
+    const data = await res.json();
+    const imgs = (data.results||[]).slice(0,6);
+    document.getElementById('img-grid').innerHTML = imgs.map((img,i)=>
+      `<img src="${img.urls.small}" onclick="pickImg(${i})" id="img${i}" title="${img.alt_description||''}" data-full="${img.urls.regular}"/>`
+    ).join('');
+  } catch(e){ /* ảnh không load được thì bỏ qua */ }
+}
+
+function pickImg(i) {
+  document.querySelectorAll('.img-grid img').forEach((el,j)=>el.classList.toggle('picked',j===i));
+  state.selectedImg = document.getElementById('img'+i)?.dataset.full || null;
+}
+
+function fullText() {
+  const a = state.article;
+  if(!a) return '';
+  return `${a.title}\n\n${a.sapo}\n\n${a.content}\n\n${a.conclusion}\n\nTags: ${(a.tags||[]).join(', ')}\n\n[Ảnh đề xuất: "${a.imageKeyword||state.imageQuery}" trên Unsplash/Pexels]`;
+}
+
+async function downloadDocx() {
+  const a = state.article; if(!a) return;
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel } = docx;
+  const children = [
+    new Paragraph({ text: a.title, heading: HeadingLevel.HEADING_1 }),
+    new Paragraph({ children:[new TextRun({text:a.sapo, italics:true, color:'666666'})] }),
+    new Paragraph({}),
+    ...a.content.split('\n').filter(l=>l.trim()).map(l=>new Paragraph({ children:[new TextRun({text:l})] })),
+    new Paragraph({}),
+    new Paragraph({ children:[new TextRun({text:a.conclusion, italics:true})] }),
+    new Paragraph({}),
+    new Paragraph({ children:[new TextRun({text:'Tags: '+(a.tags||[]).join(', '), color:'888888', size:20})] }),
+    new Paragraph({ children:[new TextRun({text:`[Ảnh: tìm "${a.imageKeyword||state.imageQuery}" trên Unsplash/Pexels]`, color:'888888', size:20})] }),
+  ];
+  const doc = new Document({ sections:[{ properties:{}, children }] });
+  const blob = await Packer.toBlob(doc);
+  const url = URL.createObjectURL(blob);
+  const el = document.createElement('a');
+  el.href=url; el.download=`${(a.title||'bai-viet').slice(0,60)}.docx`; el.click();
+  URL.revokeObjectURL(url);
+}
+
+function openGoogleDocs() {
+  navigator.clipboard.writeText(fullText()).catch(()=>{});
+  window.open('https://docs.new','_blank');
+  alert('✅ Đã copy nội dung vào clipboard.\nDán vào Google Docs bằng Ctrl+V (hoặc Cmd+V trên Mac).');
+}
+
+function copyAll() {
+  navigator.clipboard.writeText(fullText()).then(()=>alert('✅ Đã copy toàn bộ nội dung!')).catch(()=>showError('Không thể copy, hãy chọn text thủ công.'));
+}
+
+function reset() {
+  state={keyPoints:[],titles:[],selectedTitle:'',imageQuery:'',article:null,selectedImg:null};
+  document.getElementById('keyword').value='';
+  document.getElementById('custom-title').value='';
+  setStep(1);
+}
+
+setStep(1);
+</script>
+</body>
+</html>
